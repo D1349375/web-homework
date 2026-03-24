@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradingView - 系統維護中</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        // 設定 TradingView 經典配色
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        tv: {
+                            bg: '#131722',      // 背景深色
+                            card: '#1e222d',    // 卡片深色
+                            blue: '#2962ff',    // 品牌藍
+                            green: '#089981',   // 上漲綠
+                            red: '#f23645',     // 下跌紅
+                            text: '#d1d4dc',    // 主要文字
+                            muted: '#787b86'    // 次要文字
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #131722; color: #d1d4dc; font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; }
+        
+        /* 互動二：深呼吸動畫 */
+        @keyframes breathe {
+            0%, 100% { transform: scale(1); opacity: 0.5; box-shadow: 0 0 0 0 rgba(41, 98, 255, 0.4); }
+            50% { transform: scale(1.5); opacity: 1; box-shadow: 0 0 20px 10px rgba(41, 98, 255, 0.2); }
+        }
+        .breathe-circle {
+            animation: breathe 8s ease-in-out infinite;
+        }
+
+        /* K線動畫 (小遊戲用) */
+        @keyframes slideInRight {
+            0% { transform: translateX(10px); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+        .candle-animate {
+            animation: slideInRight 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+
+    <!-- Header 區塊 -->
+    <header class="w-full max-w-5xl flex flex-col md:flex-row justify-between items-center mb-8 border-b border-gray-800 pb-4">
+        <div class="flex items-center gap-3 mb-4 md:mb-0">
+            <!-- 模擬 TradingView Logo -->
+            <div class="relative w-10 h-10">
+                <i class="fa-solid fa-cloud text-tv-blue text-4xl absolute"></i>
+                <i class="fa-solid fa-chart-simple text-white text-lg absolute top-3 left-2.5 z-10"></i>
+            </div>
+            <h1 class="text-3xl font-bold tracking-tight text-white">TradingView</h1>
+        </div>
+        <div class="flex items-center gap-4 text-tv-muted">
+            <div class="flex items-center gap-2">
+                <span class="relative flex h-3 w-3">
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-tv-red opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-3 w-3 bg-tv-red"></span>
+                </span>
+                系統維護中
+            </div>
+            <div class="bg-tv-card px-4 py-1.5 rounded text-tv-text font-mono border border-gray-700">
+                預估恢復: <span id="countdown" class="text-tv-blue font-bold">05:00</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 安撫訊息區塊 -->
+    <div class="w-full max-w-5xl text-center mb-10">
+        <h2 class="text-2xl md:text-3xl font-bold text-white mb-3">市場波動劇烈，我們正在擴充伺服器容量</h2>
+        <p class="text-tv-muted max-w-2xl mx-auto leading-relaxed">
+            <i class="fa-solid fa-shield-halved text-tv-green mr-1"></i>
+            請放心，您的所有真實倉位、雲端圖表與警報設定都安全地保存在我們的資料庫中。<br>
+            在等待系統重新連線的同時，歡迎來到「交易員等候室」保持您的敏銳度。
+        </p>
+    </div>
+
+    <!-- 互動功能網格 (Dashboard) -->
+    <div class="w-full max-w-5xl grid grid-cols-1 md:grid-cols-3 gap-6">
+
+        <!-- 互動二：交易員的深呼吸與大師語錄 -->
+        <div class="bg-tv-card rounded-xl p-6 border border-gray-800 flex flex-col items-center justify-center text-center relative overflow-hidden h-[22rem] shadow-lg">
+            <div class="absolute inset-0 flex items-center justify-center z-0">
+                <div class="w-32 h-32 rounded-full border-2 border-tv-blue breathe-circle"></div>
+            </div>
+            <!-- 加入 cursor-pointer, select-none 與 onclick 屬性 -->
+            <div class="z-10 bg-tv-card/80 p-4 rounded-lg backdrop-blur-sm mt-4 cursor-pointer select-none" onclick="handleQuoteClick()" title="點擊換一句">
+                <i class="fa-solid fa-quote-left text-tv-blue/50 text-2xl mb-2"></i>
+                <p id="quote-text" class="text-sm md:text-base font-medium text-white transition-opacity duration-500 min-h-[60px] flex items-center justify-center">
+                    "別人恐懼時我貪婪，別人貪婪時我恐懼。"
+                </p>
+                <p id="quote-author" class="text-xs text-tv-muted mt-2">- 華倫·巴菲特</p>
+            </div>
+        </div>
+
+        <!-- 互動一：猜測下一根K線 (小遊戲) -->
+        <div class="bg-tv-card rounded-xl p-6 border border-gray-800 flex flex-col h-[22rem] shadow-lg">
+            <div class="flex justify-between items-center mb-4 border-b border-gray-800 pb-2">
+                <h3 class="font-bold text-white flex items-center">
+                    <i class="fa-solid fa-gamepad text-tv-blue mr-2"></i>模擬盲測
+                    <span class="ml-2 px-2 py-0.5 bg-tv-blue/20 text-tv-blue text-[10px] rounded-full font-normal border border-tv-blue/30 cursor-help" title="在畫布或座標軸上拖曳試試看！">支援拖曳縮放</span>
+                </h3>
+                <div class="text-xs text-tv-muted">虛擬 P&L: <span id="pnl-display" class="font-mono text-white font-bold">$0</span></div>
+            </div>
+            
+            <div class="flex-1 flex flex-col w-full">
+                <!-- 高度擴充並加入底部時間軸的 TradingView 圖表介面 -->
+                <div class="w-full flex-1 bg-tv-bg relative border border-gray-800 rounded flex flex-col mb-4 select-none overflow-hidden">
+                    
+                    <!-- 畫布區塊與右側價格軸 -->
+                    <div class="flex flex-1 relative overflow-hidden">
+                        <!-- 背景網格與浮水印 -->
+                        <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03] z-0">
+                            <i class="fa-solid fa-cloud text-7xl"></i>
+                        </div>
+                        <div class="absolute inset-0 pointer-events-none flex flex-col justify-between py-2 z-0 pr-[48px]">
+                            <div class="border-t border-gray-800/60 w-full h-0"></div>
+                            <div class="border-t border-gray-800/60 w-full h-0"></div>
+                            <div class="border-t border-gray-800/60 w-full h-0"></div>
+                            <div class="border-t border-gray-800/60 w-full h-0"></div>
+                            <div class="border-t border-gray-800/60 w-full h-0"></div>
+                        </div>
+                        
+                        <!-- K線繪製區 (可平移拖曳) -->
+                        <div id="candle-chart" class="flex-1 relative overflow-hidden z-10 cursor-crosshair">
+                            <!-- 現價水平虛線 -->
+                            <div id="current-price-line" class="absolute w-full border-t border-dashed border-gray-500 z-0 pointer-events-none left-0 transition-colors duration-300"></div>
+                            <!-- K線元素將由 JS 動態生成並管理位置 -->
+                        </div>
+
+                        <!-- 右側價格座標軸 (可垂直縮放) -->
+                        <div id="price-axis" class="w-[48px] border-l border-gray-800 bg-[#181C27] hover:bg-[#202533] transition-colors flex flex-col justify-between text-[10px] text-tv-muted py-2 items-center relative z-20 cursor-ns-resize">
+                            <span class="price-axis-label">100.0</span>
+                            <span class="price-axis-label">75.0</span>
+                            <span class="price-axis-label">50.0</span>
+                            <span class="price-axis-label">25.0</span>
+                            <span class="price-axis-label">0.0</span>
+                            <!-- 動態現價標籤 -->
+                            <div id="current-price-label" class="absolute w-full text-center text-white py-[2px] font-mono z-30 bg-gray-500 pointer-events-none transition-colors duration-300" style="transform: translateY(50%);">50.0</div>
+                        </div>
+                    </div>
+
+                    <!-- 底部時間軸 (可水平縮放) -->
+                    <div id="time-axis" class="h-[24px] mr-[48px] border-t border-gray-800 bg-[#181C27] hover:bg-[#202533] transition-colors flex justify-between px-2 text-[10px] text-tv-muted items-center cursor-ew-resize relative z-20">
+                        <span></span>
+                        <span>-4m</span>
+                        <span>-3m</span>
+                        <span>-2m</span>
+                        <span>-1m</span>
+                        <span>現在</span>
+                    </div>
+
+                </div>
+
+                <div class="flex gap-4 w-full mt-auto">
+                    <button onclick="playTradingGame('long')" class="flex-1 bg-tv-green hover:bg-green-600 text-white py-2 rounded font-bold transition-colors">
+                        做多 (Long)
+                    </button>
+                    <button onclick="playTradingGame('short')" class="flex-1 bg-tv-red hover:bg-red-600 text-white py-2 rounded font-bold transition-colors">
+                        做空 (Short)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 互動三：技術分析隨堂考 -->
+        <div class="bg-tv-card rounded-xl p-6 border border-gray-800 flex flex-col h-[22rem] shadow-lg">
+            <div class="flex justify-between items-center mb-4 border-b border-gray-800 pb-2">
+                <h3 class="font-bold text-white"><i class="fa-solid fa-graduation-cap text-tv-blue mr-2"></i>技術分析隨堂考</h3>
+                <span id="quiz-progress" class="text-xs text-tv-muted">1/3</span>
+            </div>
+            
+            <div id="quiz-container" class="flex-1 flex flex-col justify-center">
+                <p id="quiz-question" class="text-sm text-white mb-6">MACD 柱狀圖由負轉正，穿過零軸，通常代表什麼訊號？</p>
+                <div class="flex flex-col gap-3">
+                    <button onclick="checkAnswer(0)" id="btn-opt-0" class="text-left px-4 py-3 text-sm bg-gray-800 hover:bg-gray-700 rounded border border-gray-700 transition-colors">A. 黃金交叉 (多頭)</button>
+                    <button onclick="checkAnswer(1)" id="btn-opt-1" class="text-left px-4 py-3 text-sm bg-gray-800 hover:bg-gray-700 rounded border border-gray-700 transition-colors">B. 死亡交叉 (空頭)</button>
+                </div>
+            </div>
+            <!-- 測驗結果提示 -->
+            <div id="quiz-feedback" class="hidden mt-4 text-center text-sm font-bold py-2 rounded"></div>
+        </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-12 text-tv-muted text-xs text-center border-t border-gray-800 pt-6 w-full max-w-5xl">
+        <p>如需緊急協助，請透過 Twitter @TradingView 關注我們的最新狀態回報。</p>
+    </footer>
+
+    <script>
+        // === 全域：倒數計時器 ===
+        let timeLeft = 300; // 5分鐘
+        const countdownEl = document.getElementById('countdown');
+        setInterval(() => {
+            if(timeLeft > 0) timeLeft--;
+            const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            const s = (timeLeft % 60).toString().padStart(2, '0');
+            countdownEl.textContent = `${m}:${s}`;
+        }, 1000);
+
+        // === 互動一：模擬交易圖表 (含完美拖曳縮放引擎) ===
+        let virtualPnL = 0;
+        
+        // 核心視圖狀態變數
+        let priceMax = 110.0;
+        let priceMin = -10.0;
+        let chartPanX = 0;      // 畫布平移的 X 偏移量
+        let candleWidth = 8;    // K線寬度
+        let candleGap = 3;      // K線間距
+        let candlesData = [];   // 儲存所有 K 線資料與 DOM 節點
+
+        const pnlDisplay = document.getElementById('pnl-display');
+        const chartArea = document.getElementById('candle-chart');
+        const priceLine = document.getElementById('current-price-line');
+        const priceLabel = document.getElementById('current-price-label');
+        const priceAxis = document.getElementById('price-axis');
+        const timeAxis = document.getElementById('time-axis');
+
+        // 刷新所有 K 線與輔助線的位置 (核心繪圖引擎)
+        function updateAllCandles() {
+            const range = priceMax - priceMin;
+            let currentX = -chartPanX + 10; // 從右側往左算起 (預留 10px padding)
+            
+            // 從最新的 K 線開始往回繪製
+            for (let i = candlesData.length - 1; i >= 0; i--) {
+                const d = candlesData[i];
+                
+                // Y 軸百分比計算
+                const getPct = (val) => ((val - priceMin) / range) * 100;
+                const bottomPct = getPct(Math.min(d.open, d.close));
+                const heightPct = Math.max(0.5, Math.abs(getPct(d.close) - getPct(d.open)));
+                const wickLowPct = getPct(d.low);
+                const wickHeightPct = Math.max(0.5, getPct(d.high) - wickLowPct);
+                
+                // 套用 X 軸定位 (由右至左)
+                d.candleEl.style.right = `${currentX}px`;
+                d.candleEl.style.width = `${candleWidth}px`;
+                
+                // 套用 Y 軸比例
+                d.bodyEl.style.bottom = `${bottomPct}%`;
+                d.bodyEl.style.height = `${heightPct}%`;
+                d.wickEl.style.bottom = `${wickLowPct}%`;
+                d.wickEl.style.height = `${wickHeightPct}%`;
+                
+                // 推進下一個 X 座標
+                currentX += candleWidth + candleGap;
+            }
+
+            // 更新現價標示線
+            if(candlesData.length > 0) {
+                const currentPrice = candlesData[candlesData.length - 1].close;
+                const currentPricePct = ((currentPrice - priceMin) / range) * 100;
+                priceLine.style.bottom = `${currentPricePct}%`;
+                priceLabel.style.bottom = `${currentPricePct}%`;
+                priceLabel.textContent = currentPrice.toFixed(1);
+            }
+        }
+
+        // 更新右側價格刻度文字
+        function updateAxisLabels() {
+            const labels = document.querySelectorAll('.price-axis-label');
+            const range = priceMax - priceMin;
+            const step = range / (labels.length - 1);
+            labels.forEach((label, index) => {
+                const val = priceMax - (step * index);
+                label.textContent = val.toFixed(1);
+            });
+        }
+
+        // 產生單一 K 線資料與 DOM 節點
+        function addCandleData(open, close, animate = false) {
+            const high = Math.max(open, close) + Math.random() * 8;
+            const low = Math.min(open, close) - Math.random() * 8;
+            const colorClass = close >= open ? 'bg-tv-green' : 'bg-tv-red';
+            
+            // 建立 K 線容器
+            const candleEl = document.createElement('div');
+            candleEl.className = `absolute flex-shrink-0 h-full z-10 bottom-0 ${animate ? 'candle-animate' : ''}`;
+            
+            // 上下影線
+            const wickEl = document.createElement('div');
+            wickEl.className = `absolute w-[1px] ${colorClass} opacity-80 left-1/2 -translate-x-1/2`;
+            
+            // 實體
+            const bodyEl = document.createElement('div');
+            bodyEl.className = `absolute w-full ${colorClass} rounded-[1px] z-10`;
+            
+            candleEl.appendChild(wickEl);
+            candleEl.appendChild(bodyEl);
+            chartArea.appendChild(candleEl);
+            
+            candlesData.push({ open, close, high, low, candleEl, wickEl, bodyEl });
+            
+            // 保留最多 100 根歷史 K 線供使用者平移查看
+            if (candlesData.length > 100) {
+                const removed = candlesData.shift();
+                removed.candleEl.remove();
+            }
+            updateAllCandles();
+        }
+
+        // 初始載入假資料
+        function initChart() {
+            candlesData.forEach(d => d.candleEl.remove());
+            candlesData = [];
+            priceMax = 110.0;
+            priceMin = -10.0;
+            chartPanX = 0;
+            candleWidth = 8;
+            
+            let lastClose = 50.0;
+            for(let i = 0; i < 40; i++) {
+                const isUp = Math.random() > 0.5;
+                const points = (Math.random() * 6) + 1;
+                let close = isUp ? lastClose + points : lastClose - points;
+                if(close > 90) close = 80;
+                if(close < 10) close = 20;
+                addCandleData(lastClose, close, false);
+                lastClose = close;
+            }
+            updateAxisLabels();
+        }
+        initChart();
+
+
+        // --- 滑鼠拖曳互動邏輯 (核心亮點) ---
+        let isDraggingPrice = false, lastMouseY = 0;
+        let isDraggingTime = false, lastMouseX = 0;
+        let isPanning = false, lastPanX = 0, lastPanY = 0;
+
+        // 1. 價格軸 (垂直縮放)
+        priceAxis.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            isDraggingPrice = true;
+            lastMouseY = e.clientY;
+            document.body.style.cursor = 'ns-resize';
+        });
+
+        // 2. 時間軸 (水平縮放)
+        timeAxis.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            isDraggingTime = true;
+            lastMouseX = e.clientX;
+            document.body.style.cursor = 'ew-resize';
+        });
+
+        // 3. 畫布 (全視角平移)
+        chartArea.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            isPanning = true;
+            lastPanX = e.clientX;
+            lastPanY = e.clientY;
+            document.body.style.cursor = 'grabbing';
+        });
+
+        // 雙擊畫布自動重置視角
+        chartArea.addEventListener('dblclick', () => {
+            priceMax = 110.0;
+            priceMin = -10.0;
+            chartPanX = 0;
+            candleWidth = 8;
+            updateAllCandles();
+            updateAxisLabels();
+        });
+
+        // 全局滑鼠移動監聽
+        window.addEventListener('mousemove', (e) => {
+            if (isDraggingPrice) {
+                const deltaY = e.clientY - lastMouseY;
+                const range = priceMax - priceMin;
+                const scaleFactor = 1 + (deltaY * 0.008); // 往下拖拉壓縮價格
+                const midPrice = (priceMax + priceMin) / 2;
+                let newRange = Math.max(10, Math.min(range * scaleFactor, 500));
+                
+                priceMax = midPrice + newRange / 2;
+                priceMin = midPrice - newRange / 2;
+                lastMouseY = e.clientY;
+                
+                updateAllCandles();
+                updateAxisLabels();
+            }
+            
+            if (isDraggingTime) {
+                const deltaX = e.clientX - lastMouseX;
+                const scaleFactor = 1 + (deltaX * 0.008); // 往右拖拉放大K線
+                candleWidth = Math.max(2, Math.min(candleWidth * scaleFactor, 40));
+                lastMouseX = e.clientX;
+                updateAllCandles();
+            }
+
+            if (isPanning) {
+                const deltaX = e.clientX - lastPanX;
+                const deltaY = e.clientY - lastPanY;
+                
+                // 處理 Y 軸平移
+                const range = priceMax - priceMin;
+                const priceShift = (deltaY / chartArea.clientHeight) * range;
+                priceMax += priceShift;
+                priceMin += priceShift;
+
+                // 處理 X 軸平移 (deltaX > 0 代表往右拖拉，視角看往歷史資料)
+                chartPanX += deltaX;
+                chartPanX = Math.max(0, chartPanX); // 防止平移到未來的空白處
+
+                lastPanX = e.clientX;
+                lastPanY = e.clientY;
+                
+                updateAllCandles();
+                updateAxisLabels();
+            }
+        });
+
+        // 釋放滑鼠按鍵
+        window.addEventListener('mouseup', () => {
+            isDraggingPrice = false;
+            isDraggingTime = false;
+            isPanning = false;
+            document.body.style.cursor = 'default';
+        });
+
+        // --- 遊戲邏輯與下單回饋 ---
+        function playTradingGame(guess) {
+            if (chartArea.classList.contains('locked')) return;
+            chartArea.classList.add('locked');
+
+            const marketGoesUp = Math.random() > 0.5;
+            const points = (Math.random() * 10) + 3;
+            
+            let lastClose = candlesData[candlesData.length - 1].close;
+            let close = marketGoesUp ? lastClose + points : lastClose - points;
+            
+            const isWin = (guess === 'long' && marketGoesUp) || (guess === 'short' && !marketGoesUp);
+            virtualPnL += isWin ? Math.floor(points * 10) : -Math.floor(points * 10);
+
+            pnlDisplay.textContent = `$${virtualPnL}`;
+            pnlDisplay.className = `font-mono font-bold ${virtualPnL >= 0 ? 'text-tv-green' : 'text-tv-red'}`;
+
+            chartPanX = 0; // 下單時自動跳回最新 K 線
+            addCandleData(lastClose, close, true);
+
+            // 現價線色彩變化回饋
+            const colorClass = marketGoesUp ? 'bg-tv-green' : 'bg-tv-red';
+            priceLine.className = `absolute w-full border-t border-dashed z-0 pointer-events-none left-0 transition-colors duration-300 ${colorClass.replace('bg-', 'border-')}`;
+            priceLabel.className = `absolute w-full text-center text-white py-[2px] font-mono z-30 transition-colors duration-300 pointer-events-none ${colorClass}`;
+
+            // 畫面上短暫的獲利/虧損提示
+            const feedbackEl = document.createElement('div');
+            feedbackEl.className = `absolute inset-0 mr-[48px] mb-[24px] flex items-center justify-center font-bold text-2xl bg-[#131722]/60 z-30 backdrop-blur-[1px] transition-opacity duration-300 ${isWin ? 'text-tv-green' : 'text-tv-red'} pointer-events-none`;
+            feedbackEl.innerHTML = isWin ? '<i class="fa-solid fa-arrow-trend-up mr-2 text-3xl"></i>獲利' : '<i class="fa-solid fa-arrow-trend-down mr-2 text-3xl"></i>虧損';
+            chartArea.parentElement.parentElement.appendChild(feedbackEl); // 蓋住整個畫布
+
+            setTimeout(() => {
+                feedbackEl.style.opacity = '0';
+                setTimeout(() => {
+                    feedbackEl.remove();
+                    chartArea.classList.remove('locked');
+                    // 還原現價線顏色
+                    priceLine.className = `absolute w-full border-t border-dashed border-gray-500 z-0 pointer-events-none left-0 transition-colors duration-300`;
+                    priceLabel.className = `absolute w-full text-center text-white py-[2px] font-mono z-30 bg-gray-500 transition-colors duration-300 pointer-events-none`;
+                }, 300);
+            }, 800);
+        }
+
+        // === 互動二：大師語錄輪播 (加入點擊更換功能) ===
+        const quotes = [
+            { text: "別人恐懼時我貪婪，別人貪婪時我恐懼。", author: "華倫·巴菲特" },
+            { text: "市場猶如鐘擺，永遠在過度樂觀與過度悲觀間擺盪。", author: "霍華德·馬克斯" },
+            { text: "交易中最危險的四個字是：『這次不一樣』。", author: "約翰·坦伯頓" },
+            { text: "成功的交易 = 嚴格的停損 + 讓利潤奔跑。", author: "傑西·李佛摩" },
+            { text: "不要看著後照鏡開車。", author: "彼得·林區" }
+        ];
+        let quoteIdx = 0;
+        const quoteTextEl = document.getElementById('quote-text');
+        const quoteAuthorEl = document.getElementById('quote-author');
+        let isQuoteAnimating = false;
+
+        function changeQuote() {
+            if (isQuoteAnimating) return; // 避免連點造成閃爍
+            isQuoteAnimating = true;
+            
+            quoteTextEl.style.opacity = 0;
+            setTimeout(() => {
+                quoteIdx = (quoteIdx + 1) % quotes.length;
+                quoteTextEl.textContent = `"${quotes[quoteIdx].text}"`;
+                quoteAuthorEl.textContent = `- ${quotes[quoteIdx].author}`;
+                quoteTextEl.style.opacity = 1;
+                
+                setTimeout(() => { isQuoteAnimating = false; }, 500);
+            }, 500);
+        }
+
+        let quoteTimer = setInterval(changeQuote, 8000); // 預設每 8 秒換一句
+
+        // 使用者點擊時觸發的方法
+        function handleQuoteClick() {
+            if (isQuoteAnimating) return;
+            clearInterval(quoteTimer); // 重置計時器
+            changeQuote();
+            quoteTimer = setInterval(changeQuote, 8000); // 重新啟動 8 秒計時
+        }
+
+        // === 互動三：技術分析隨堂考 ===
+        const questions = [
+            { q: "MACD 柱狀圖由負轉正，穿過零軸，通常代表？", opts: ["A. 黃金交叉 (多頭訊號)", "B. 死亡交叉 (空頭訊號)"], ans: 0 },
+            { q: "RSI 指標高於 80 時，通常被視為市場處於？", opts: ["A. 超賣區 (Oversold)", "B. 超買區 (Overbought)"], ans: 1 },
+            { q: "『頭肩頂』型態出現時，通常預示著什麼趨勢？", opts: ["A. 上漲趨勢反轉向下", "B. 下跌趨勢反轉向上"], ans: 0 }
+        ];
+        let currentQ = 0;
+        let isAnswering = false;
+        
+        function renderQuiz() {
+            isAnswering = false;
+            document.getElementById('quiz-progress').textContent = `${currentQ + 1}/${questions.length}`;
+            document.getElementById('quiz-question').textContent = questions[currentQ].q;
+            document.getElementById('btn-opt-0').textContent = questions[currentQ].opts[0];
+            document.getElementById('btn-opt-1').textContent = questions[currentQ].opts[1];
+            
+            document.getElementById('btn-opt-0').className = "text-left px-4 py-3 text-sm bg-gray-800 hover:bg-gray-700 rounded border border-gray-700 transition-colors";
+            document.getElementById('btn-opt-1').className = "text-left px-4 py-3 text-sm bg-gray-800 hover:bg-gray-700 rounded border border-gray-700 transition-colors";
+            document.getElementById('quiz-feedback').classList.add('hidden');
+        }
+
+        function checkAnswer(selectedIdx) {
+            if(isAnswering) return; 
+            isAnswering = true;
+            
+            const isCorrect = selectedIdx === questions[currentQ].ans;
+            const btn = document.getElementById(`btn-opt-${selectedIdx}`);
+            const feedback = document.getElementById('quiz-feedback');
+
+            if (isCorrect) {
+                btn.classList.add('bg-tv-green', 'text-white');
+                feedback.textContent = "答對了！精準的判斷！";
+                feedback.className = "mt-4 text-center text-sm font-bold py-2 rounded bg-tv-green/20 text-tv-green block";
+            } else {
+                btn.classList.add('bg-tv-red', 'text-white');
+                document.getElementById(`btn-opt-${questions[currentQ].ans}`).classList.add('border-tv-green', 'text-tv-green', 'border-2'); 
+                feedback.textContent = "哎呀，再想想看！";
+                feedback.className = "mt-4 text-center text-sm font-bold py-2 rounded bg-tv-red/20 text-tv-red block";
+            }
+
+            setTimeout(() => {
+                currentQ = (currentQ + 1) % questions.length;
+                renderQuiz();
+            }, 2000);
+        }
+
+        renderQuiz();
+
+    </script>
+</body>
+</html>
